@@ -38,7 +38,10 @@ def main():
         return
 
     since_ts = int(time.time()) - 7 * 86400
-    conn = sqlite3.connect(f"file:{ARCHIVE_DB}?mode=ro", uri=True)
+    try:
+        conn = sqlite3.connect(f"file:{ARCHIVE_DB}?mode=ro&immutable=1", uri=True)
+    except Exception:
+        conn = sqlite3.connect(str(ARCHIVE_DB))
     cur = conn.cursor()
 
     # Check schema columns dynamically so it stays resilient
