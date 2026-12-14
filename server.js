@@ -169,7 +169,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && p === '/api/board') {
-      return sendJson(res, 200, getBoardData(engine.defaultWorkspace, Boolean(engine.proc)));
+      const fresh = urlObj.searchParams.get('fresh') === '1';
+      return sendJson(res, 200, getBoardData(engine.defaultWorkspace, Boolean(engine.proc), fresh));
     }
 
     if (req.method === 'GET' && p === '/api/files') {

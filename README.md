@@ -23,3 +23,37 @@ CEO_WORKSPACE=~/CEO外脑 PORT=3000 node server.js
 - `PORT` / `HOST`：监听端口与地址（默认 `0.0.0.0:3000`）
 - `REMOTE_TOKEN`：可选访问口令（留空为免密局域网/内网模式；暴露公网时强烈建议配置）
 - `CODEX_BIN`：Codex 可执行文件路径（默认 `codex`）
+
+## 注册制看板（零改源码，热更新）
+
+看板自动扫描工作区下的 `scripts/boards/` 与 `boards/` 目录，放入以下任意格式文件即自动注册上线（无需重启服务，点击看板「刷新」立即生效）：
+
+1. **静态/定时生成的 `.json`（推荐，0ms 读取）**
+2. **动态脚本 `.js` / `.cjs` / `.py` / `.sh`（stdout 输出 JSON，内置 5s 超时与 15s 缓存）**
+
+示例 `scripts/boards/sales-daily.json`：
+
+```json
+{
+  "id": "sales-daily",
+  "order": 5,
+  "icon": "briefcase",
+  "title": "经营日报",
+  "subtitle": "昨日订单与客单",
+  "value": "221单",
+  "tone": "good",
+  "kpi": { "label": "昨日订单", "value": "221", "sub": "客单 ¥47.7", "tone": "good" },
+  "sync": { "name": "经营同步", "statusText": "今日 09:00", "tone": "good" },
+  "items": [
+    {
+      "title": "主推品出单 180 单",
+      "meta": "ROI 3.2",
+      "detail": "点击右侧按钮可直接让外脑深挖分析",
+      "prompt": "帮我分析昨日主推品的出单和投流数据"
+    }
+  ]
+}
+```
+
+- 同名 `id` 可直接覆盖内置看板（`pending` / `matters` / `wechat` / `inbox`）；
+- 写入 `"disabled": true` 可隐藏对应内置看板。

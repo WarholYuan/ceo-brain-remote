@@ -613,9 +613,9 @@
       } catch {}
     }
 
-    async function loadBoard() {
+    async function loadBoard(fresh = false) {
       $('board-inner').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">加载中…</div>';
-      state.board = await api('/api/board');
+      state.board = await api('/api/board' + (fresh ? '?fresh=1' : ''));
       renderBoard();
     }
 
@@ -708,7 +708,7 @@
     $('btn-theme').onclick = () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     $('btn-board').onclick = () => { state.activeBoardSec = null; $('board-ov').classList.add('open'); loadBoard(); };
     $('board-back').onclick = () => { if (state.activeBoardSec) { state.activeBoardSec = null; renderBoard(); } else { $('board-ov').classList.remove('open'); } };
-    $('board-refresh').onclick = () => loadBoard();
+    $('board-refresh').onclick = () => loadBoard(true);
     $('btn-files').onclick = () => { $('files-ov').classList.add('open'); loadFiles(''); };
     $('files-root').onclick = () => loadFiles('');
     $('files-back').onclick = () => {
