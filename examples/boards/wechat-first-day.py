@@ -47,27 +47,21 @@ def main():
     # Check schema columns dynamically so it stays resilient
     cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
     tables = {r[0] for r in cur.fetchall()}
-    if "messages" not in tables:
-        conn.close()
-        print(json.dumps({"id": "wechat-pulse", "disabled": True}))
-        return
-
-    cur.execute("PRAGMA table_info(messages)")
-    cols = {r[1] for r in cur.fetchall()}
-    chat_col = "chat_name" if "chat_name" in cols else ("chat" if "chat" in cols else None)
-    ts_col = "create_time" if "create_time" in cols else ("timestamp" if "timestamp" in cols else None)
-    sender_col = "sender_name" if "sender_name" in cols else ("sender" if "sender" in cols else None)
-    if not chat_col or not ts_col:
+    if "messages" not in tables or "conversations" not in tables:
         conn.close()
         print(json.dumps({"id": "wechat-pulse", "disabled": True}))
         return
 
     cur.execute(
-        f"""
-        SELECT {chat_col}, COUNT(*) as cnt, MAX({ts_col}) as last_ts
-        FROM messages
-        WHERE {ts_col} >= ? AND {chat_col} IS NOT NULL AND {chat_col} != ''
-        GROUP BY {chat_col}
+        """
+        SELECT c.display_name, c.is_group, COUNT(*) as cnt, MAX(m.create_time) as last_ts
+        FROM messages m
+        JOIN conversations c ON c.chat_hash = m.chat_hash
+        WHERE m.create_time >= ?
+          AND COALESCE(c.is_excluded, 0) = 0
+          AND c.display_name IS NOT NULL
+          AND c.display_name != ''
+        GROUP BY m.chat_hash
         ORDER BY cnt DESC
         LIMIT 8
         """,
@@ -75,17 +69,26 @@ def main():
     )
     top_chats = cur.fetchall()
 
-    cur.execute(f"SELECT COUNT(*), MAX({ts_col}) FROM messages WHERE {ts_col} >= ?", (since_ts,))
+    cur.execute(
+        """
+        SELECT COUNT(*), MAX(m.create_time)
+        FROM messages m
+        JOIN conversations c ON c.chat_hash = m.chat_hash
+        WHERE m.create_time >= ? AND COALESCE(c.is_excluded, 0) = 0
+        """,
+        (since_ts,),
+    )
     total_7d, latest_ts = cur.fetchone()
     conn.close()
 
     latest_str = datetime.fromtimestamp(latest_ts).strftime("%m-%d %H:%M") if latest_ts else ""
     items = []
-    for cname, cnt, lts in top_chats:
+    for cname, is_grp, cnt, lts in top_chats:
         tstr = datetime.fromtimestamp(lts).strftime("%m-%d %H:%M") if lts else ""
+        tag = "群聊" if is_grp else "私聊"
         items.append({
             "title": str(cname),
-            "meta": f"近 7 天 {cnt} 条 · 最新 {tstr}",
+            "meta": f"{tag} · 近 7 天 {cnt} 条 · 最新 {tstr}",
             "detail": f"点右侧「问外脑」可一键提炼与「{cname}」近 7 天的核心约定与待办。",
             "prompt": f"帮我查一下最近 7 天微信里「{cname}」的聊天记录，提炼出：1) 关键约定与变化 2) 还没闭环的承诺 3) 需要我回复或拍板的事。"
         })
