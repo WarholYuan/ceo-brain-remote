@@ -12,7 +12,15 @@
   - 内置 **工作区文件浏览器**，手机随时查阅 Markdown 文档。
 - **纯 SSH 极简部署**：复制 4 个文件到目标 Mac，`node server.js` 即可运行，配合反向 SSH 隧道 + Caddy/Nginx 即可 4G/5G 外网 HTTPS + iOS PWA 使用。
 
-## 快速启动
+## 一键安装（macOS，推荐）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WarholYuan/ceo-brain-remote/main/install.sh | bash
+```
+
+自动完成：检查 Node/Codex → 初始化 `~/CEO外脑/` 最小底座 → 自动生成 32 位随机访问口令 `.env` → 配置 `launchd` 开机自启并健康体检。
+
+## 手动快速启动
 
 ```bash
 CEO_WORKSPACE=~/CEO外脑 PORT=3000 node server.js
