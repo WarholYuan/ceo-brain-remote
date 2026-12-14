@@ -106,7 +106,7 @@ PORT=${PORT}
 REMOTE_TOKEN=${TOKEN}
 EOF
   chmod 600 "$ENV_FILE"
-  echo "[OK] 已生成访问配置：$ENV_FILE（已自动生成 32 位随机口令）"
+  echo "[OK] 已生成访问配置：${ENV_FILE}（已自动生成 32 位随机口令）"
 else
   TOKEN="$(grep '^REMOTE_TOKEN=' "$ENV_FILE" | head -n 1 | cut -d= -f2- || true)"
   echo "[OK] 保留已有配置：$ENV_FILE"
@@ -127,7 +127,7 @@ if [[ "$(uname -s)" == "Darwin" && "${NO_LAUNCHD:-0}" != "1" ]]; then
   <array>
     <string>/bin/zsh</string>
     <string>-lc</string>
-    <string>export PATH="/opt/homebrew/bin:/usr/local/bin:\$PATH"; set -a; source "${ENV_FILE}"; set +a; exec "${NODE_BIN}" "${REMOTE_DIR}/server.js"</string>
+    <string>export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:\$PATH"; set -a; source "${ENV_FILE}"; set +a; exec "${NODE_BIN}" "${REMOTE_DIR}/server.js"</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
