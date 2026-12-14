@@ -66,6 +66,7 @@ class CodexEngine extends EventEmitter {
     this.threadsLoadedAt = 0;
     this.threadMessagesCache = new Map(); // threadId -> { thread, messages, cachedAt }
     this.liveState = new Map(); // threadId -> { busy, text, thinking, activities, updatedAt }
+    this.pendingApprovals = new Map(); // String(requestId) -> { requestId, threadId, method, title, detail, params, createdAt }
     this.archivedIds = new Set();
   }
 
@@ -208,7 +209,7 @@ class CodexEngine extends EventEmitter {
     let msg;
     try { msg = JSON.parse(line); } catch { return; }
 
-    if (msg.id !== undefined && this.pending.has(msg.id)) {
+    if (msg.id !== undefined && !msg.method && this.pending.has(msg.id)) {
       const { resolve, reject } = this.pending.get(msg.id);
       this.pending.delete(msg.id);
       if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
@@ -218,6 +219,44 @@ class CodexEngine extends EventEmitter {
 
     const method = msg.method || '';
     const params = msg.params || {};
+
+    // Handle server-initiated approval requests (bidirectional JSON-RPC)
+    if (msg.id !== undefined && method && /Approval/i.test(method)) {
+      const key = String(msg.id);
+      const tid = params.threadId || params.thread?.id || '';
+      let title = '需要你确认操作';
+      let detail = '';
+      if (method === 'item/commandExecution/requestApproval') {
+        title = '请求执行终端命令';
+        detail = String(params.command || params.reason || '').trim();
+      } else if (method === 'item/fileChange/requestApproval') {
+        title = '请求修改本地文件';
+        detail = String(params.path || params.filePath || params.reason || '修改工作区文件').trim();
+      } else if (method === 'item/permissions/requestApproval') {
+        title = '请求额外系统权限';
+        detail = String(params.reason || JSON.stringify(params.permissions || {})).trim();
+      } else {
+        detail = String(params.reason || params.command || method).trim();
+      }
+      const approval = {
+        requestId: msg.id,
+        key,
+        threadId: tid,
+        method,
+        title,
+        detail: detail.slice(0, 300),
+        params,
+        createdAt: Date.now()
+      };
+      this.pendingApprovals.set(key, approval);
+      this.emit('event', {
+        type: 'approval.requested',
+        threadId: tid,
+        approval: { requestId: approval.requestId, key, threadId: tid, title, detail: approval.detail, method }
+      });
+      return;
+    }
+
     const tid = params.threadId || params.thread?.id || '';
     if (!tid) return;
 
@@ -377,10 +416,42 @@ class CodexEngine extends EventEmitter {
     };
   }
 
-  async sendMessage({ threadId, text, cwd, model, permission }) {
+  listPendingApprovals(threadId = '') {
+    const out = [];
+    for (const a of this.pendingApprovals.values()) {
+      if (threadId && a.threadId && a.threadId !== threadId) continue;
+      out.push({
+        requestId: a.requestId,
+        key: a.key,
+        threadId: a.threadId,
+        title: a.title,
+        detail: a.detail,
+        method: a.method
+      });
+    }
+    return out;
+  }
+
+  respondApproval(requestId, decision) {
+    const key = String(requestId);
+    const entry = this.pendingApprovals.get(key);
+    if (!entry) throw new Error('该审批请求已过期或已处理');
+    if (!this.proc || !this.proc.stdin.writable) throw new Error('外脑引擎未连接');
+    const normalized = decision === 'accept' || decision === 'approve' ? 'accept' : 'decline';
+    const result = entry.method === 'item/permissions/requestApproval'
+      ? { decision: normalized, permissions: normalized === 'accept' ? (entry.params?.permissions || {}) : {} }
+      : { decision: normalized };
+    this.proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: entry.requestId, result }) + '\n');
+    this.pendingApprovals.delete(key);
+    this.emit('event', { type: 'approval.resolved', threadId: entry.threadId, requestId: entry.requestId, key, decision: normalized });
+    return { ok: true, decision: normalized };
+  }
+
+  async sendMessage({ threadId, text, attachments, cwd, model, permission }) {
     await this.ensureReady();
+    const atts = Array.isArray(attachments) ? attachments : [];
     const cleanText = String(text || '').trim();
-    if (!cleanText) throw new Error('消息不能为空');
+    if (!cleanText && !atts.length) throw new Error('消息不能为空');
 
     let tid = String(threadId || '').trim();
     const targetCwd = cwd || this.currentCwd || this.defaultWorkspace;
@@ -408,9 +479,21 @@ class CodexEngine extends EventEmitter {
     live.updatedAt = Date.now();
     this.threadMessagesCache.delete(tid);
 
+    const fileNotes = atts
+      .filter((a) => !a.isImage && a.absPath)
+      .map((a) => `[附件已保存到收发室：${a.relPath || a.name}（路径：${a.absPath}）]`);
+    const finalText = [cleanText, ...fileNotes].filter(Boolean).join('\n') || '请查看我刚发送的图片或文件';
+
+    const inputItems = [{ type: 'text', text: finalText }];
+    for (const a of atts) {
+      if (a.isImage && a.absPath && fs.existsSync(a.absPath)) {
+        inputItems.push({ type: 'localImage', path: a.absPath });
+      }
+    }
+
     await this.rpc('turn/start', {
       threadId: tid,
-      input: [{ type: 'text', text: cleanText }]
+      input: inputItems
     });
 
     return { threadId: tid };

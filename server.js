@@ -19,9 +19,13 @@ const REMOTE_TOKEN = (process.env.REMOTE_TOKEN || '').trim();
 // Preload & pre-compress static assets in memory for <2ms delivery
 const htmlRaw = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 const htmlGz = zlib.gzipSync(htmlRaw, { level: 9 });
+const htmlBr = zlib.brotliCompressSync(htmlRaw, {
+  params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 }
+});
 const htmlEtag = `"${crypto.createHash('sha1').update(htmlRaw).digest('hex').slice(0, 12)}"`;
 
 const iconSvg = fs.readFileSync(path.join(__dirname, 'public', 'icon.svg'));
+const iconEtag = `"${crypto.createHash('sha1').update(iconSvg).digest('hex').slice(0, 12)}"`;
 const manifestJson = Buffer.from(JSON.stringify({
   name: 'CEO外脑',
   short_name: 'CEO外脑',
@@ -70,11 +74,27 @@ function sendJson(res, code, data) {
   res.end(body);
 }
 
-function readJson(req) {
-  return new Promise((resolve) => {
-    let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 1024 * 1024) raw = raw.slice(0, 1024 * 1024); });
-    req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { resolve({}); } });
+function readJson(req, maxBytes = 2 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > maxBytes) {
+        reject(new Error('文件过大，单次请控制在 20MB 以内'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        resolve({});
+      }
+    });
     req.on('error', () => resolve({}));
   });
 }
@@ -85,7 +105,16 @@ const server = http.createServer(async (req, res) => {
     const p = urlObj.pathname;
 
     if (req.method === 'GET' && (p === '/icon.svg' || p === '/favicon.ico')) {
-      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+      if (req.headers['if-none-match'] === iconEtag) {
+        res.writeHead(304, { ETag: iconEtag });
+        return res.end();
+      }
+      res.writeHead(200, {
+        'Content-Type': 'image/svg+xml',
+        'Cache-Control': 'public, max-age=3600, must-revalidate',
+        ETag: iconEtag,
+        'Content-Length': iconSvg.length
+      });
       return res.end(iconSvg);
     }
     if (req.method === 'GET' && p === '/manifest.json') {
@@ -105,14 +134,23 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(304, { ETag: htmlEtag });
         return res.end();
       }
-      const acceptGzip = String(req.headers['accept-encoding'] || '').includes('gzip');
+      const ae = String(req.headers['accept-encoding'] || '');
+      const acceptBr = ae.includes('br');
+      const acceptGzip = ae.includes('gzip');
+      const payload = acceptBr ? htmlBr : acceptGzip ? htmlGz : htmlRaw;
+      const encHeaders = acceptBr
+        ? { 'Content-Encoding': 'br', 'Content-Length': htmlBr.length }
+        : acceptGzip
+          ? { 'Content-Encoding': 'gzip', 'Content-Length': htmlGz.length }
+          : { 'Content-Length': htmlRaw.length };
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-cache',
+        Vary: 'Accept-Encoding',
         ETag: htmlEtag,
-        ...(acceptGzip ? { 'Content-Encoding': 'gzip', 'Content-Length': htmlGz.length } : { 'Content-Length': htmlRaw.length })
+        ...encHeaders
       });
-      return res.end(acceptGzip ? htmlGz : htmlRaw);
+      return res.end(payload);
     }
 
     if (req.method === 'GET' && p === '/api/events') {
@@ -141,7 +179,8 @@ const server = http.createServer(async (req, res) => {
         currentModel: engine.currentModel,
         permission: engine.currentPermission,
         threads,
-        activeThread
+        activeThread,
+        pendingApprovals: engine.listPendingApprovals(activeThread?.threadId || '')
       });
     }
 
@@ -153,7 +192,40 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p.startsWith('/api/thread/')) {
       const tid = decodeURIComponent(p.slice('/api/thread/'.length));
       const data = await engine.getThreadMessages(tid, urlObj.searchParams.get('fresh') === '1');
-      return sendJson(res, 200, { ok: true, ...data });
+      return sendJson(res, 200, { ok: true, ...data, pendingApprovals: engine.listPendingApprovals(tid) });
+    }
+
+    if (req.method === 'POST' && p === '/api/upload') {
+      const body = await readJson(req, 28 * 1024 * 1024);
+      const rawName = path.basename(String(body.name || 'file')).replace(/[^\w.\-\u4e00-\u9fa5]/g, '_') || 'upload.bin';
+      const dataUrl = String(body.dataBase64 || '');
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',').pop() : dataUrl;
+      if (!base64) return sendJson(res, 400, { ok: false, error: '文件内容为空' });
+      const buf = Buffer.from(base64, 'base64');
+      if (buf.length > 20 * 1024 * 1024) return sendJson(res, 400, { ok: false, error: '单个文件不能超过 20MB' });
+      const inboxDir = path.join(engine.defaultWorkspace, '收发室');
+      fs.mkdirSync(inboxDir, { recursive: true });
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+      const savedName = `${stamp}_${rawName}`;
+      const absPath = path.join(inboxDir, savedName);
+      fs.writeFileSync(absPath, buf);
+      const isImage = /\.(png|jpe?g|webp|gif|heic)$/i.test(rawName) || String(body.mime || '').startsWith('image/');
+      return sendJson(res, 200, {
+        ok: true,
+        name: rawName,
+        savedName,
+        relPath: `收发室/${savedName}`,
+        absPath,
+        size: buf.length,
+        isImage
+      });
+    }
+
+    if (req.method === 'POST' && p === '/api/approval') {
+      const body = await readJson(req);
+      const out = engine.respondApproval(body.requestId, body.decision);
+      return sendJson(res, 200, out);
     }
 
     if (req.method === 'POST' && p === '/api/send') {
@@ -196,7 +268,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`ceo-brain-remote listening on http://${HOST}:${PORT} (workspace: ${engine.defaultWorkspace}, html: ${(htmlGz.length / 1024).toFixed(1)}KB gz)`);
+  console.log(`ceo-brain-remote listening on http://${HOST}:${PORT} (workspace: ${engine.defaultWorkspace}, html: ${(htmlBr.length / 1024).toFixed(1)}KB br / ${(htmlGz.length / 1024).toFixed(1)}KB gz)`);
   // Warm up Codex app-server in background immediately on boot
   engine.warmup();
 });

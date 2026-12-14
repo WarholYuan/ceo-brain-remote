@@ -70,8 +70,8 @@ def main():
         "id": "wx-vip-dossier",
         "order": 16,
         "icon": "chat",
-        "title": "高频人脉与会前底牌",
-        "subtitle": f"近 7 天 {total_7d or 0} 条 · 私聊优先 Top {len(items)}",
+        "title": "要客图谱",
+        "subtitle": f"近 7 日 {total_7d or 0} 条往来 · 核心关系 Top {len(items)}",
         "value": f"{len(items)} 活跃",
         "tone": "good" if total_7d else "neutral",
         "sync": {

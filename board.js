@@ -133,12 +133,12 @@ function getBuiltinBoards(ws) {
       id: 'pending',
       order: 10,
       icon: 'check',
-      title: '待办与待确认',
-      subtitle: pending.length > 0 ? `${pending.length} 项待拍板 · 全局/待确认.md` : '暂无未拍板事项',
+      title: '待决事项',
+      subtitle: pending.length > 0 ? `${pending.length} 项待拍板 · 全局/待确认.md` : '暂无待拍板事项',
       value: String(pending.length),
       tone: pending.length > 0 ? 'warn' : 'neutral',
       kpi: {
-        label: '待确认项',
+        label: '待决事项',
         value: String(pending.length),
         sub: urgentCount > 0 ? `${urgentCount} 项优先` : '无紧急阻塞',
         tone: pending.length > 0 ? 'warn' : 'good'
@@ -149,14 +149,14 @@ function getBuiltinBoards(ws) {
       id: 'matters',
       order: 20,
       icon: 'briefcase',
-      title: '重点事项进展',
-      subtitle: matters.length > 0 ? matters.slice(0, 2).map((m) => m.title).join(' · ') : '工作/ 暂无进行中事项',
+      title: '核心议题',
+      subtitle: matters.length > 0 ? matters.slice(0, 2).map((m) => m.title).join(' · ') : '工作/ 暂无进行中议题',
       value: String(matters.length),
       tone: 'neutral',
       kpi: {
-        label: '在盯事项',
+        label: '核心议题',
         value: String(matters.length),
-        sub: matters[0] ? matters[0].title.slice(0, 9) : '可新建事项',
+        sub: matters[0] ? matters[0].title.slice(0, 9) : '可新建议题',
         tone: 'neutral'
       },
       items: matters
@@ -165,33 +165,33 @@ function getBuiltinBoards(ws) {
       id: 'wechat',
       order: 30,
       icon: 'chat',
-      title: '微信离线通道',
-      subtitle: wxMirror ? (wxSync ? `最近同步 ${wxSync}` : '离线只读已就绪，随时查私聊与群聊') : '尚未配置微信离线副本',
-      value: wxMirror ? '就绪' : '未接',
+      title: '私域情报',
+      subtitle: wxMirror ? (wxSync ? `同步于 ${wxSync} · 随时洞察私聊与群动态` : '已接入，可随时洞察私聊与群动态') : '暂未接入微信同步',
+      value: wxMirror ? '在线' : '待接',
       tone: wxErr ? 'bad' : wxMirror ? 'good' : 'neutral',
       kpi: {
-        label: '微信通道',
+        label: '私域情报',
         value: wxMirror ? '在线' : '待接',
-        sub: wxSync ? wxSync : wxMirror ? '离线只读就绪' : '阶段 2 接入',
+        sub: wxSync ? wxSync : wxMirror ? '随时洞察' : '暂未接入',
         tone: wxErr ? 'bad' : wxMirror ? 'good' : 'neutral'
       },
       sync: {
-        name: '微信同步',
-        statusText: wxErr ? '同步异常' : wxSync ? `最新 ${wxSync}` : wxMirror ? '离线只读就绪' : '未开启',
+        name: '私域情报源',
+        statusText: wxErr ? '同步需核查' : wxSync ? `最新 ${wxSync}` : wxMirror ? '已就绪' : '未接入',
         tone: wxErr ? 'bad' : wxMirror ? 'good' : 'neutral'
       },
       items: [
         {
-          title: '查今天未回与重点私聊',
-          meta: '一键执行',
-          detail: '按轻重缓急梳理今天还没回复的重点私聊和 @我 的群聊',
+          title: '今日要讯与未复私聊',
+          meta: '一键速览',
+          detail: '按轻重缓急呈报今日未复重点私聊及群内 @提醒',
           prompt: '帮我查一下今天微信里还没回复的重点私聊和 @我 的群消息，按轻重缓急列出来。',
           tone: 'neutral'
         },
         {
-          title: '查近期合作方跟进状态',
-          meta: '一键执行',
-          detail: '核对最近 3 天合作方的口头约定、进度卡点和待拍板项',
+          title: '核心伙伴履约与跟进',
+          meta: '一键速览',
+          detail: '核对近 3 日合作方口头约定、推进卡点与待拍板项',
           prompt: '帮我查最近 3 天微信里合作方的最新约定、卡点和需要我拍板的事。',
           tone: 'neutral'
         }
@@ -201,8 +201,8 @@ function getBuiltinBoards(ws) {
       id: 'inbox',
       order: 40,
       icon: 'folder',
-      title: '收发室与交付件',
-      subtitle: inbox.length > 0 ? `共 ${inbox.length} 项本地文件与交付包` : '随时把合同、会议纪要丢进 收发室/',
+      title: '案头文牍',
+      subtitle: inbox.length > 0 ? `共 ${inbox.length} 份文稿与交付档` : '随时上传合同、纪要或资料至 收发室/',
       value: String(inbox.length),
       tone: 'neutral',
       items: inbox
@@ -318,6 +318,7 @@ function getBoardData(ws, engineOnline, fresh = false) {
     .filter((b) => b.kpi && typeof b.kpi === 'object')
     .slice(0, 3)
     .map((b) => ({
+      id: b.id,
       label: String(b.kpi.label || b.title),
       value: String(b.kpi.value ?? b.value ?? '-'),
       sub: String(b.kpi.sub || b.subtitle || ''),
@@ -338,15 +339,15 @@ function getBoardData(ws, engineOnline, fresh = false) {
   // Sync statuses (core + registered boards)
   const syncStatuses = [
     {
-      name: 'Codex 引擎',
-      statusText: engineOnline ? 'App Server 在线' : '正在重连…',
+      name: '外脑引擎',
+      statusText: engineOnline ? '运行正常' : '重新连接中…',
       tone: engineOnline ? 'good' : 'warn'
     },
     {
       name: '外脑工作区',
       statusText: fs.existsSync(path.join(ws, 'AGENTS.md'))
-        ? `${path.basename(ws)} · 规则就绪`
-        : `${path.basename(ws)} · 待初始化`,
+        ? `${path.basename(ws)} · 已就绪`
+        : `${path.basename(ws)} · 等待初始化`,
       tone: fs.existsSync(path.join(ws, 'AGENTS.md')) ? 'good' : 'warn'
     }
   ];
