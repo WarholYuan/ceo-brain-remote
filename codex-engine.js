@@ -73,7 +73,7 @@ class CodexEngine extends EventEmitter {
     const fromEnv = (process.env.CEO_WORKSPACE || '').trim();
     if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
     const home = os.homedir();
-    for (const d of [path.join(home, 'CEO外脑'), path.join(home, '太妃糖')]) {
+    for (const d of [path.join(home, 'CEO外脑'), path.join(home, 'ceo-brain')]) {
       if (fs.existsSync(d)) return d;
     }
     return home;
