@@ -65,3 +65,17 @@ CEO_WORKSPACE=~/CEO外脑 PORT=3000 node server.js
 
 - 同名 `id` 可直接覆盖内置看板（`pending` / `matters` / `wechat` / `inbox`）；
 - 写入 `"disabled": true` 可隐藏对应内置看板。
+
+## 内置 7 个独立 CEO Skill（`install.sh` 自动部署）
+
+运行 `install.sh` 时会自动同步到 `<CEO_WORKSPACE>/.agents/skills/` 与 `~/.codex/skills/`：
+
+| Skill | 职责 | 配套脚本 / 联动 |
+| --- | --- | --- |
+| `ceo-brain-guide` | 老板从 0 到 1 六阶段搭建引导、四步隐性判断采集法与零打字拍板 | `references/stages-guide.md`, `templates.md` |
+| `ceo-write-chat` | 微信与口语去 AI 味代写（先查历史熟度、短气泡、禁客服/顾问腔） | `scripts/check_chat_tone.py` |
+| `ceo-write-plain` | 书面文档、方案与纪要去 AI Slop（禁抽象黑话与翻案腔、核对事实与四态） | `scripts/check_slop.py` |
+| `ceo-wx-promises` | 个人承诺防漏与委派追责（三档销账红线） | `scripts/scan_promises.py` ↔ 看板 `01-promises` |
+| `ceo-wx-leads` | 问价未成交与死数据捞单（四池分层 + 单客严格隔离） | `scripts/scan_leads.py` ↔ 看板 `02-leads-recovery` |
+| `ceo-wx-dossier` | 会前单人底牌卡与商务背调（全量不抽样 + 四层侧写 + 4 栏底牌） | `scripts/scan_vip.py` ↔ 看板 `03-vip-dossier` |
+| `ceo-wx-radar` | 免打扰大群风险盯盘与付费需求雷达（命中拉前后 20 条上下文） | `scripts/scan_radar.py` ↔ 看板 `04-group-radar` |
