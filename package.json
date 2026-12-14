@@ -1,0 +1,13 @@
+{
+  "name": "ceo-brain-remote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ultra-fast, zero-dependency Apple-style mobile/desktop Web PWA remote for Codex app-server and CEO Brain workspaces.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
