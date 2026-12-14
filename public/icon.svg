@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c1c1e"/>
+      <stop offset="100%" stop-color="#0b0b0d"/>
+    </linearGradient>
+    <linearGradient id="strokeGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#a1a1a6"/>
+    </linearGradient>
+  </defs>
+  <!-- Apple squircle background -->
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <rect x="2" y="2" width="188" height="188" rx="42" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+
+  <!-- Geometric CEO Brain: Left & Right Hemisphere Neural Arcs -->
+  <g fill="none" stroke="url(#strokeGrad)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left Hemisphere -->
+    <path d="M90 48 C68 48 52 62 52 82 C44 86 40 95 42 106 C44 117 53 124 62 125 C64 137 76 144 90 144"/>
+    <!-- Right Hemisphere -->
+    <path d="M102 48 C124 48 140 62 140 82 C148 86 152 95 150 106 C148 117 139 124 130 125 C128 137 116 144 102 144"/>
+    <!-- Central Executive Spine -->
+    <line x1="96" y1="44" x2="96" y2="148" stroke-opacity="0.32" stroke-width="3.5"/>
+    <!-- Subtle inner neural links -->
+    <path d="M68 78 L86 90 M66 112 L86 102 M124 78 L106 90 M126 112 L106 102" stroke-width="4" stroke-opacity="0.72"/>
+  </g>
+
+  <!-- Neural Nodes -->
+  <circle cx="66" cy="77" r="5" fill="#f5f5f7"/>
+  <circle cx="65" cy="113" r="5" fill="#f5f5f7"/>
+  <circle cx="126" cy="77" r="5" fill="#f5f5f7"/>
+  <circle cx="127" cy="113" r="5" fill="#f5f5f7"/>
+
+  <!-- Central Decision Core (Executive Green Pulse) -->
+  <circle cx="96" cy="96" r="14" fill="#141417" stroke="#f5f5f7" stroke-width="4"/>
+  <circle cx="96" cy="96" r="5.5" fill="#30d158"/>
+</svg>

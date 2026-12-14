@@ -21,7 +21,7 @@ const htmlRaw = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 const htmlGz = zlib.gzipSync(htmlRaw, { level: 9 });
 const htmlEtag = `"${crypto.createHash('sha1').update(htmlRaw).digest('hex').slice(0, 12)}"`;
 
-const iconSvg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#1d1d1f"/><circle cx="96" cy="96" r="46" fill="none" stroke="#f5f5f7" stroke-width="14"/><circle cx="96" cy="96" r="14" fill="#34c759"/></svg>`);
+const iconSvg = fs.readFileSync(path.join(__dirname, 'public', 'icon.svg'));
 const manifestJson = Buffer.from(JSON.stringify({
   name: 'CEO外脑',
   short_name: 'CEO外脑',
@@ -29,7 +29,7 @@ const manifestJson = Buffer.from(JSON.stringify({
   display: 'standalone',
   background_color: '#ffffff',
   theme_color: '#ffffff',
-  icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
+  icons: [{ src: '/icon.svg', sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
 }));
 
 const engine = new CodexEngine();

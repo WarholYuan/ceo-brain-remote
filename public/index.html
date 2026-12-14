@@ -436,12 +436,13 @@
       }
       if (!list.length) {
         el.innerHTML = `<div class="empty-state">
+          <img src="/icon.svg" alt="CEO外脑" width="58" height="58" style="border-radius:14px;margin:0 auto 14px;display:block;box-shadow:0 6px 20px rgba(0,0,0,.14)">
           <div class="empty-title">${esc(state.workspaceName)}</div>
           <div class="empty-sub">Codex App Server 已连接 · 随时开始对话</div>
           <div class="quick-grid">
-            <button class="quick-chip" data-prompt="帮我初始化 CEO 外脑，检查当前工作区并进入下一阶段。">初始化外脑</button>
-            <button class="quick-chip" data-prompt="帮我查一下今天微信里还没回复的重点私聊和 @我 的群消息。">查今日微信</button>
-            <button class="quick-chip" data-prompt="帮我梳理当前所有待确认项与重点事项进展。">看待确认项</button>
+            <button class="quick-chip" data-prompt="帮我查一下今天微信里还没回复的重点私聊和 @我 的群消息，直接按轻重缓急列出来。">查今日微信</button>
+            <button class="quick-chip" data-prompt="帮我梳理当前所有待确认项与重点事项进展，每项只给结论和下一步。">看待确认项</button>
+            <button class="quick-chip" data-prompt="帮我初始化 CEO 外脑，检查当前工作区并进入下一阶段。">3 分钟认识我</button>
           </div>
         </div>`;
         return;

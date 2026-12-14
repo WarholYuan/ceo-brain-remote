@@ -45,6 +45,29 @@ fi
 
 # 3. 初始化外脑工作区最小底座（不覆盖已有文件）
 mkdir -p "$CEO_WORKSPACE/scripts/boards" "$CEO_WORKSPACE/收发室" "$CEO_WORKSPACE/全局" "$CEO_WORKSPACE/工作"
+# 同步内置注册制微信看板插件（不覆盖用户已自定义修改的同名文件）
+if [[ -d "$REMOTE_DIR/examples/boards" ]]; then
+  for bf in "$REMOTE_DIR"/examples/boards/*.py; do
+    [[ -f "$bf" ]] || continue
+    bname="$(basename "$bf")"
+    if [[ ! -f "$CEO_WORKSPACE/scripts/boards/$bname" ]]; then
+      cp "$bf" "$CEO_WORKSPACE/scripts/boards/$bname"
+      chmod +x "$CEO_WORKSPACE/scripts/boards/$bname"
+    fi
+  done
+  echo "[OK] 已同步注册制看板插件至 $CEO_WORKSPACE/scripts/boards/"
+fi
+# 同步去 AI 味 / 去 AI slop + 看板联动 Skill
+if [[ -d "$REMOTE_DIR/examples/skills" ]]; then
+  mkdir -p "$CEO_WORKSPACE/.agents/skills" "$HOME/.codex/skills"
+  for sdir in "$REMOTE_DIR"/examples/skills/*; do
+    [[ -d "$sdir" ]] || continue
+    sname="$(basename "$sdir")"
+    cp -R "$sdir" "$CEO_WORKSPACE/.agents/skills/"
+    cp -R "$sdir" "$HOME/.codex/skills/"
+  done
+  echo "[OK] 已同步内置 Skill（含去 AI 味 / 去 AI slop）至工作区与 ~/.codex/skills/"
+fi
 if [[ ! -f "$CEO_WORKSPACE/README.md" ]]; then
   cat > "$CEO_WORKSPACE/README.md" <<'EOF'
 # CEO 外脑
